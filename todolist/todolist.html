@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>🐾 Kitty ToDo</title>
+  <style>
+    :root[data-theme="light"] {
+      --bg: #fffaf5;
+      --card: #ffffff;
+      --text: #3a2f25;
+      --accent: #ffb3a7;
+      --accent2: #ffd778;
+    }
+    :root[data-theme="dark"] {
+      --bg: #1e1e1e;
+      --card: #2c2c2c;
+      --text: #eee;
+      --accent: #ff9ecf;
+      --accent2: #b8e3ff;
+    }
+    body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: "Nunito", sans-serif;
+      transition: background 0.3s, color 0.3s;
+    }
+    .container {
+      max-width: 800px; margin: 40px auto;
+      padding: 20px;
+    }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px;
+    }
+    header h1::before { content: "🐾 "; }
+    select, input, button {
+      padding: 8px 12px; border-radius: 8px;
+      border: 1px solid var(--accent);
+      font-size: 14px;
+    }
+    button {
+      background: var(--accent); color: #fff;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    button:hover { transform: scale(1.05); }
+    .theme-toggle {
+      background: var(--accent2); border: none;
+      font-size: 18px; padding: 6px 10px;
+      border-radius: 50%; cursor: pointer;
+      transition: transform 0.3s ease;
+    }
+    .theme-toggle:hover { transform: rotate(20deg); }
+    .list-card {
+      background: var(--card); padding: 16px;
+      border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+    .todo-item {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 6px 0; padding: 8px;
+      background: var(--bg); border-radius: 8px;
+    }
+    .todo-item.done span { text-decoration: line-through; opacity: 0.6; }
+    .actions button { margin-left: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1 id="title">Kitty ToDo</h1>
+      <div>
+        <button class="theme-toggle" id="themeBtn">🌙</button>
+        <select id="langSelect">
+          <option value="en">🇬🇧 English</option>
+          <option value="de">🇩🇪 Deutsch</option>
+        </select>
+      </div>
+    </header>
+
+    <div class="list-card" id="listSelector">
+      <input id="newList" placeholder="New list name">
+      <button id="addListBtn">Add List</button>
+      <div id="lists"></div>
+    </div>
+
+    <div class="list-card" id="todoSection" style="display:none;">
+      <button id="backBtn">← Back</button>
+      <h2 id="currentListTitle"></h2>
+      <input id="newTask" placeholder="Add new task">
+      <button id="addTaskBtn">Add Task</button>
+      <div id="todoList"></div>
+    </div>
+  </div>
+
+<script>
+    const root = document.documentElement;
+    const themeBtn = document.getElementById("themeBtn");
+    const langSelect = document.getElementById("langSelect");
+    const title = document.getElementById("title");
+
+    const newList = document.getElementById("newList");
+    const addListBtn = document.getElementById("addListBtn");
+    const listsDiv = document.getElementById("lists");
+    const listSelector = document.getElementById("listSelector");
+
+    const todoSection = document.getElementById("todoSection");
+    const backBtn = document.getElementById("backBtn");
+    const currentListTitle = document.getElementById("currentListTitle");
+    const newTask = document.getElementById("newTask");
+    const addTaskBtn = document.getElementById("addTaskBtn");
+    const todoList = document.getElementById("todoList");
+
+    let theme = localStorage.getItem("theme") || "light";
+    let lang = localStorage.getItem("lang") || "en";
+    let lists = JSON.parse(localStorage.getItem("lists") || "{}");
+    let current = null;
+
+    const translations = {
+      en: {title:"Kitty ToDo",addList:"Add List",addTask:"Add Task",placeholder:"Add new task",back:"← Back"},
+      de: {title:"Katzenliste",addList:"Liste hinzufügen",addTask:"Aufgabe hinzufügen",placeholder:"Neue Aufgabe",back:"← Zurück"}
+    };
+
+    function setTheme(t){
+      theme = t;
+      root.setAttribute("data-theme", t);
+      themeBtn.textContent = t === "light" ? "🌙" : "☀️";
+      localStorage.setItem("theme", t);
+    }
+
+    function setLang(l){
+      lang = l;
+      localStorage.setItem("lang", l);
+      const t = translations[l];
+      title.textContent = t.title;
+      addListBtn.textContent = t.addList;
+      addTaskBtn.textContent = t.addTask;
+      newTask.placeholder = t.placeholder;
+      backBtn.textContent = t.back;
+    }
+
+    function save(){ localStorage.setItem("lists", JSON.stringify(lists)); }
+
+    function renderLists(){
+      listsDiv.innerHTML = "";
+      Object.keys(lists).forEach(name=>{
+        const wrapper = document.createElement("div");
+        wrapper.style.display = "flex";
+        wrapper.style.alignItems = "center";
+        wrapper.style.gap = "8px";
+        wrapper.style.marginBottom = "10px";
+
+        const btn = document.createElement("button");
+        btn.textContent = name;
+        btn.onclick = ()=>{ current = name; showTodos(); };
+
+        const editBtn = document.createElement("button");
+        editBtn.textContent = "✏️";
+        editBtn.onclick = ()=>{
+          const newName = prompt("Edit list name:", name);
+          if(newName && newName !== name){
+            lists[newName] = lists[name];
+            delete lists[name];
+            save(); renderLists();
+          }
+        };
+
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "🗑️";
+        delBtn.onclick = ()=>{
+          if(confirm("Delete this list?")){
+            delete lists[name];
+            save(); renderLists();
+          }
+        };
+
+        wrapper.append(btn, editBtn, delBtn);
+        listsDiv.appendChild(wrapper);
+      });
+    }
+
+    function showTodos(){
+      listSelector.style.display = "none";
+      todoSection.style.display = "block";
+      currentListTitle.textContent = current;
+      renderTasks();
+    }
+
+function renderTasks(){
+      todoList.innerHTML = "";
+      lists[current].forEach((task,i)=>{
+        const div = document.createElement("div");
+        div.className = "todo-item" + (task.done ? " done" : "");
+        const span = document.createElement("span");
+        span.textContent = task.text;
+        const actions = document.createElement("div");
+        const chk = document.createElement("input");
+        chk.type = "checkbox"; chk.checked = task.done;
+        chk.onchange = ()=>{ task.done = chk.checked; save(); renderTasks(); };
+        const edit = document.createElement("button");
+        edit.textContent = "✏️";
+        edit.onclick = ()=>{
+          const newText = prompt("Edit task:", task.text);
+          if(newText){ task.text = newText; save(); renderTasks(); }
+        };
+        const del = document.createElement("button");
+        del.textContent = "🗑️";
+        del.onclick = ()=>{ lists[current].splice(i,1); save(); renderTasks(); };
+        actions.append(chk, edit, del);
+        div.append(span, actions);
+        todoList.appendChild(div);
+      });
+    }
+
+    addListBtn.onclick = ()=>{
+      if(newList.value.trim()){
+        lists[newList.value.trim()] = [];
+        newList.value = "";
+        save(); renderLists();
+      }
+    };
+
+    addTaskBtn.onclick = ()=>{
+      if(newTask.value.trim()){
+        lists[current].push({text:newTask.value.trim(), done:false});
+        newTask.value = "";
+        save(); renderTasks();
+      }
+    };
+
+    backBtn.onclick = ()=>{
+      current = null;
+      todoSection.style.display = "none";
+      listSelector.style.display = "block";
+    };
+
+    themeBtn.onclick = ()=>setTheme(theme === "light" ? "dark" : "light");
+    langSelect.onchange = ()=>setLang(langSelect.value);
+
+    // مقدار اولیه
+    setTheme(theme);
+    setLang(lang);
+    renderLists();
+  </script>
+</body>
+</html>
